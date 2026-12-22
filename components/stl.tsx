@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { suggestProjection } from "@/lib/mesh";
+import type { Part } from "@/lib/spec";
 import type { Model } from "@/lib/store";
 import { api } from "./client";
 /** Reads the STL in the browser, then uploads only the compact version. */
@@ -19,5 +19,5 @@ export function StlButton({ onDone, onError, disabled, children = "Upload STL" }
     setBusy("");
   }} /></label>;
 }
-export const useModel = (m: Model) => ({ shape: "custom" as const, modelId: m.id, projection: suggestProjection(m.size) });
+export const useModel = (m: Model) => ({ shape: "custom" as const, modelId: m.id, projection: m.info.projection, modelUp: m.info.up, modelTurn: 0, modelX: 0, modelY: 0, modelZ: 0, modelTilt: 0, parts: [] as Part[] });
 export const getModels = () => api<Model[]>("/api/models");

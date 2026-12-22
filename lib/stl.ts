@@ -3,17 +3,14 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { encodeMesh, MAX_TRIS } from "./mesh";
 
-/** Snaps vertices to a grid and drops triangles that collapse. Fast, and even across the whole model. */
-function cluster(pos: ArrayLike<number>, idx: ArrayLike<number>, cell: number) {
-  const seen = new Map<string, number>(), sum: number[] = [], n: number[] = [], to = new Uint32Array(pos.length / 3);
-  for (let i = 0; i < to.length; i++) {
-    const k = `${Math.floor(pos[i * 3] / cell)},${Math.floor(pos[i * 3 + 1] / cell)},${Math.floor(pos[i * 3 + 2] / cell)}`;
-    let j = seen.get(k); if (j === undefined) { j = n.length; seen.set(k, j); n.push(0); sum.push(0, 0, 0); }
-    to[i] = j; n[j]++; for (let a = 0; a < 3; a++) sum[j * 3 + a] += pos[i * 3 + a];
-  }
-  const out: number[] = [];
-  for (let t = 0; t < idx.length; t += 3) { const a = to[idx[t]], b = to[idx[t + 1]], c = to[idx[t + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
-  return { pos: sum.map((v, i) => v / n[Math.floor(i / 3)]), idx: out };
+/** Collapses edges where the surface is flattest, so curves stay smooth and separate parts never fuse. */
+async function simplify(pos: Float32Array, idx: Uint32Array) {
+  const { MeshoptSimplifier: M } = await import("meshoptimizer/simplifier"); await M.ready;
+  let out = idx; for (const err of [0.0004, 0.001, 0.003, 0.01, 0.05]) { [out] = M.simplify(idx, pos, 3, MAX_TRIS * 3, err); if (out.length <= MAX_TRIS * 3) break; }
+  if (out.length > MAX_TRIS * 3) throw new Error("That STL is too detailed to simplify. Export it at a lower resolution and try again.");
+  const to = new Map<number, number>(), p: number[] = [], ix = new Uint32Array(out.length);
+  out.forEach((v, i) => { let k = to.get(v); if (k === undefined) { k = to.size; to.set(v, k); p.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); } ix[i] = k; });
+  return { pos: p, idx: ix };
 }
 
 export async function readStl(file: File): Promise<{ data: ArrayBuffer; reducedFrom: number }> {
@@ -30,6 +27,6 @@ export async function readStl(file: File): Promise<{ data: ArrayBuffer; reducedF
   const w = mergeVertices(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(raw.array, 3)), span * 1e-5);
   let pos: ArrayLike<number> = w.getAttribute("position").array, idx: ArrayLike<number> = w.index!.array;
   const before = idx.length / 3;
-  if (before > MAX_TRIS) { const p0 = pos, i0 = idx; for (let cell = span / 420; idx.length / 3 > MAX_TRIS; cell *= 1.2) ({ pos, idx } = cluster(p0, i0, cell)); }
+  if (before > MAX_TRIS) ({ pos, idx } = await simplify(Float32Array.from(pos), Uint32Array.from(idx)));
   return { data: encodeMesh(pos, idx), reducedFrom: before > MAX_TRIS ? before : 0 };
 }

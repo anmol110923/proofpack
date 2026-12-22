@@ -30,7 +30,7 @@ Claude's free plan allows one custom connector, so remove any other one first.
 
 ## Shapes
 
-Built in: pouch, carton, can, slim can, bottle, glass perfume bottle, dropper bottle, pump bottle, squeeze tube, cream jar, supplement tub and low-top sneaker.
+Built in: pouch, carton, can, slim can, steel water bottle, bottle, glass perfume bottle, dropper bottle, pump bottle, squeeze tube, cream jar, supplement tub and low-top sneaker. You can also upload an STL: its separate parts (cap, strap, handle) can be picked, dragged, swung round, coloured or hidden, and the STL can be replaced without losing the design.
 
 The sneaker has six colours: base leather, overlays, patch and outsole, eyestay and logo, collar, and midsole. The star side patch follows Comet's mark, so it's off by default for other brands.
 

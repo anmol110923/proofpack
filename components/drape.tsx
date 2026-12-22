@@ -14,7 +14,7 @@ export async function uploadArtwork(f: File, step: (m: string) => void): Promise
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error ?? "The upload didn’t finish. Try again.");
   return { art: j, cmyk: !!cmyk };
 }
-const WRAPS = ["can", "slimcan", "bottle", "dropper", "pump", "jar", "tub"];
+const WRAPS = ["can", "slimcan", "flask", "bottle", "dropper", "pump", "jar", "tub"];
 export default function Drape({ s, saved, locked, patch, say }: { s: Spec; saved: string; locked: boolean; patch: (p: Partial<Spec>) => void; say: (m: string) => void }) {
   const [list, setList] = useState<Artwork[]>([]), [busy, setBusy] = useState("");
   useEffect(() => { api<Artwork[]>("/api/images").then(setList).catch(() => {}); }, []);

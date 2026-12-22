@@ -22,6 +22,7 @@ const SHEET: Record<Exclude<Spec["shape"], "custom">, Sheet> = {
   slimcan: { w: 3072, h: 1986, front: 0.3, padT: 0.06, padB: 0.07 },
   perfume: { w: 1024, h: 1778, front: 1, padT: 0.08, padB: 0.06, inset: 0.1 },
   sneaker: { w: 2992, h: 1540, front: 1, padT: 0, padB: 0 },
+  flask: { w: 3072, h: 2601, front: 0.3, padT: 0.1, padB: 0.08 },
   bottle: { w: 3072, h: 1076, front: 0.27, padT: 0.08, padB: 0.08 },
 };
 /** Width over height of the printable area, for built-in shapes. */
@@ -127,7 +128,20 @@ function front(c: Ctx, s: Spec, im: HTMLImageElement | null, x: number, y: numbe
   const brandT = upper && s.font !== "serif" ? s.brand.toUpperCase() : s.brand;
   const small = (t: string, px: number, wd: number, extra: Partial<T> = {}) => fit(c, { t, face: BODY, wt: 600, px: px * u, w: wd, lh: 1.32, maxH: px * u * 1.32 * 3, ...extra });
   c.fillStyle = s.textColor;
-  if (s.layout === "signature") {
+  if (s.layout === "logo") {
+    // Drinkware print: a small logo on the chest, one line at the foot, nothing in between
+    const plain = s.font === "script" || s.font === "serif", track = plain ? 0 : 0.06, v = Math.min(w, h * 0.62) / 100, a = emblem ? 41 * v * s.artworkScale : 0, k = Math.max(0.7, s.artworkScale);
+    // the print is a raised layer of ink, so it catches a hair of shadow
+    c.save(); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 0.4 * v; c.shadowOffsetX = -0.12 * v; c.shadowOffsetY = 0.28 * v;
+    let t = y + h * 0.05; if (emblem) { c.drawImage(emblem, cx - a / 2, t, a, a); t += a + 2.6 * v; }
+    t = put(c, fit(c, { t: brandT, face, wt, px: 12 * v * k, w: w * 0.94, lh: 1.05, track }), cx, t) + 1.4 * v;
+    put(c, fit(c, { t: s.tagline, face: BODY, wt: 600, px: 4.6 * v * Math.max(1, k * 0.9), w: w * 0.8, lh: 1.25, maxH: 18 * v }), cx, t);
+    const px = 6.6 * v, gap = 3.8 * v, fy = y + h; c.textAlign = "left"; c.textBaseline = "alphabetic";
+    setFont(c, face, wt, px, track); const bw = brandT ? c.measureText(brandT).width : 0; setFont(c, BODY, 600, px * 0.84); const sw = s.size ? c.measureText(s.size).width : 0, two = bw > 0 && sw > 0;
+    let q = cx - (bw + sw + (two ? gap * 2 : 0)) / 2; setFont(c, face, wt, px, track); c.fillText(brandT, q, fy); q += bw;
+    if (two) { c.fillRect(q + gap - 0.2 * v, fy - px * 1.05, 0.4 * v, px * 1.4); q += gap * 2; }
+    setFont(c, BODY, 600, px * 0.84); c.fillText(s.size, q, fy); c.restore();
+  } else if (s.layout === "signature") {
     const mark = fit(c, { t: brandT, face, wt, px: h * 0.42, w: w * (h / w > 1.3 || w > h ? 1.55 : 1), maxH: h * 0.5, lh: 1 }), covered = im && s.artworkMode === "cover";
     if (!covered) put(c, mark, cx, y + h * 0.06);
     const tag = fit(c, { t: s.tagline.toUpperCase().replace(/\s*\/\s*/g, "\n"), face: FACE.rounded[0], wt: 700, px: 5.6 * u, w: w * 0.62, lh: 1.16 }), size = small(s.size, 4.2, w * 0.4, { wt: 700 });

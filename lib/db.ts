@@ -15,6 +15,7 @@ const SCHEMA = [
     tris int not null, size jsonb not null, data bytea not null, created_at timestamptz not null default now())`,
   `create table if not exists images (id text primary key, studio_id text not null references studios(id) on delete cascade, name text not null,
     w int not null, h int not null, type text not null, data bytea not null, created_at timestamptz not null default now())`,
+  `alter table models add column if not exists info jsonb`,
   `create index if not exists feedback_mockup on feedback(mockup_id, id)`,
 ];
 

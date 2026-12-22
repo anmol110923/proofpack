@@ -7,7 +7,7 @@ import { api, ColourBar, Logo, Stage, Thumb } from "./client";
 import { OpenStudio } from "./open";
 const ALL = [...SHOWCASE, ...SAMPLES];
 const FACTS: [string, string][] = [
-  ["Twelve built-in shapes", "Cartons, cans, pouches, bottles, tubes, jars, a glass perfume bottle and a panelled sneaker. Upload an STL for anything else."],
+  ["Thirteen built-in shapes", "Cartons, cans, pouches, bottles, a steel water bottle, tubes, jars, a glass perfume bottle and a panelled sneaker. Upload an STL for anything else."],
   ["Print files, draped", "Drop in a TIFF, PNG or JPG and it wraps over the surface. CMYK files open in the browser."],
   ["Every save is a version", "See who made each change, Claude or a person, and load any earlier version back."],
   ["Approval locks the design", "A client approves the exact version on their screen. Nobody can edit it until you reopen it."],

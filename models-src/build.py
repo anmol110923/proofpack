@@ -71,6 +71,71 @@ elif shape == "bottle":
     lathe("label",[(R+.001,.27,"label",0,0),(R+.006,.272,"label",0,1),(R+.006,1.518,"label",1,1),(R+.001,1.52,"label",1,1)])
     c=[(.27,1.925,"accent",0,0),(.3,1.925,"accent",0,0),(.305,1.935,"accent",0,0),(.305,2.38,"accent",0,0)]+fillet(.275,2.385,.03,0,90,"accent")+[(e,2.415,"accent",0,0)]
     lathe("cap",c,288,(72,.02,2,3))
+elif shape == "flask":
+    # Steel bottle: powder-coated body and cap, two-part ring, carry strap on the right
+    from mathutils import Vector, Matrix
+    R=.344; N_=.252; e=1e-4; Z0,Z1=.03,1.86; K=1/(Z1-Z0)
+    lathe("foot",[(e,.004,"foot",0,0),(R-.022,.004,"foot",0,0),(R-.010,.008,"foot",0,0),(R-.010,.03,"foot",0,0),(R-.03,.03,"foot",0,0)],128)
+    def coat(pts,m="body"):
+        """body spans carry real UVs, so the powder texture has one density everywhere"""
+        out=[]; L=0
+        for i,(r,z) in enumerate(pts):
+            d=math.dist(pts[i],pts[i+1]) if i+1<len(pts) else 0
+            out.append((r,z,m,L*K,(L+d)*K)); L+=d
+        return out
+    lathe("base",coat([(R-.010,.010),(R-.003,.013),(R,Z0)]),160)
+    lathe("wall",[(R,Z0+(Z1-Z0)*i/90,"label",i/90,(i+1)/90) for i in range(91)],160)
+    a_,b_=R-N_+.004,.262
+    sh=[(R-a_+a_*math.cos(t*math.pi/2/28),Z1+b_*math.sin(t*math.pi/2/28)) for t in range(29)]
+    lathe("shoulder",coat(sh+[(N_-.02,Z1+b_+.001)]),160)
+    def band(n,r,z0,z1,b):
+        lathe(n,[(r-.03,z0,"accent",0,0)]+fillet(r-b,z0+b,b,-90,0,"accent",5)+fillet(r-b,z1-b,b,0,90,"accent",5)+[(r-.03,z1,"accent",0,0)],160)
+    lathe("gap",[(N_-.008,2.10,"foot",0,0),(N_-.008,2.24,"foot",0,0)],96)
+    band("ring",N_+.007,2.124,2.182,.007); band("collar",N_+.004,2.1855,2.222,.004)
+    c0=.028; cap=[(N_-.02,2.2235),(N_-.003,2.2235),(N_,2.2265)]+[(N_-c0+c0*math.cos(t*math.pi/2/10),2.478-c0+c0*math.sin(t*math.pi/2/10)) for t in range(11)]+[(N_*.5,2.484),(e,2.486)]
+    lathe("cap",coat(cap),160)
+    # strap parts are built in a radial plane: x = out from the bottle, z = up, y = thickness
+    AZ=math.radians(-13)
+    def place(o): o.data.transform(Matrix.Rotation(AZ,4,"Z")); o.data.update()
+    def fix(o):
+        bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free(); place(o)
+    def rbox(name,cx,cz,w,d,h,b,tilt=0):
+        bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1)
+        for v in bm.verts: v.co.x*=w; v.co.y*=d; v.co.z*=h
+        bmesh.ops.bevel(bm,geom=list(bm.edges),offset=b,segments=5,affect="EDGES",profile=.5)
+        me=bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); me.materials.append(mat("accent"))
+        me.transform(Matrix.Translation((cx,0,cz)) @ Matrix.Rotation(tilt,4,"Y"))
+        for q in me.polygons: q.use_smooth=True
+        o=bpy.data.objects.new(name,me); sc.collection.objects.link(o)
+        w_=o.modifiers.new("wn","WEIGHTED_NORMAL"); w_.keep_sharp=False; place(o)
+    def sweep(name,path,hw,ht,seg=20,pw=.35):
+        """closed ribbon: hw across (y), ht thick (in plane), softly squared"""
+        n=len(path); V,F=[],[]
+        for i in range(n):
+            t=(path[(i+1)%n]-path[i-1]).normalized(); s_=Vector((0,1,0)); u_=s_.cross(t).normalized()
+            for k in range(seg):
+                a=2*math.pi*k/seg; ca,sa=math.cos(a),math.sin(a)
+                V.append(tuple(path[i]+s_*hw*math.copysign(abs(ca)**pw,ca)+u_*ht*math.copysign(abs(sa)**pw,sa)))
+        for i in range(n):
+            for k in range(seg): F.append((i*seg+k,i*seg+(k+1)%seg,((i+1)%n)*seg+(k+1)%seg,((i+1)%n)*seg+k))
+        fix(obj(name,V,F,["accent"]*len(F),[[(0,0)]*4]*len(F)))
+    def loop(top,bot,rt,rb,n=24):
+        """outline round two circles, in the xz plane"""
+        d=(bot-top); L=d.length; ax=d/L; nx=Vector((-ax.z,0,ax.x)); g=math.asin((rb-rt)/L); P=[]
+        pt=lambda c,r,a: c+(nx*math.cos(a)+ax*math.sin(a))*r
+        for i in range(n+1): P.append(pt(bot,rb,-g+(math.pi+2*g)*i/n))
+        A,B=P[-1],pt(top,rt,math.pi+g)
+        for i in range(1,40): P.append(A.lerp(B,i/40))
+        for i in range(n+1): P.append(pt(top,rt,math.pi+g+(math.pi-2*g)*i/n))
+        A,B=P[-1],P[0]
+        for i in range(1,40): P.append(A.lerp(B,i/40))
+        return P
+    rbox("lug",N_+.054,2.153,.123,.085,.05,.014)
+    tl=math.radians(-9); dn=Vector((math.sin(-tl),0,-math.cos(tl)))
+    p0=Vector((N_+.102,0,2.150))
+    sweep("link",loop(p0+Vector((0,0,.028)),p0+dn*.055,.030,.030),.026,.0095,16,.6)
+    c1=p0+dn*.155; rbox("clasp",c1.x,c1.z,.084,.062,.165,.012,tl)
+    q0=c1+dn*.075; sweep("strap",loop(q0,q0+dn*.545,.027,.058),.027,.0175)
 elif shape == "box":
     W,D,H=1.5,.62,2.2
     bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1)
@@ -462,8 +527,26 @@ if shape=="sneaker":
         for o in g: o.select_set(True)
         bpy.context.view_layer.objects.active=g[0]; bpy.ops.object.join()
     objs=[o for o in sc.objects if o.type=="MESH"]
+if shape=="flask":
+    # contact shading: how much open sky each point sees, stored as vertex colour
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    V,F=[],[]
+    for o in objs:
+        k=len(V); V+=[v.co.copy() for v in o.data.vertices]; F+=[tuple(k+i for i in p.vertices) for p in o.data.polygons]
+    k=len(V); V+=[Vector((x,y,0)) for x,y in ((-3,-3),(3,-3),(3,3),(-3,3))]; F.append((k,k+1,k+2,k+3))
+    tree=BVHTree.FromPolygons(V,F); NR=72; REACH=.42; ga=math.pi*(3-5**.5)
+    dirs=[(math.sqrt((i+.5)/NR)*math.cos(i*ga),math.sqrt((i+.5)/NR)*math.sin(i*ga),math.sqrt(1-(i+.5)/NR)) for i in range(NR)]
+    for o in objs:
+        at=o.data.color_attributes.new("ao","FLOAT_COLOR","POINT"); o.data.color_attributes.active_color=at
+        for v in o.data.vertices:
+            n=v.normal; t=n.orthogonal().normalized(); b=n.cross(t); p=v.co+n*.0025; s_=0
+            for x,y,z in dirs:
+                h=tree.ray_cast(p,t*x+b*y+n*z,REACH)
+                s_+=1 if h[0] is None else (h[3]/REACH)**.7
+            a=max(.12,s_/NR)**1.25; at.data[v.index].color=(a,a,a,1)
 for o in objs: o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=f"{out}/{shape}.glb",export_format="GLB",use_selection=True,export_yup=True,export_apply=True,export_animations=False)
+bpy.ops.export_scene.gltf(filepath=f"{out}/{shape}.glb",export_format="GLB",use_selection=True,export_yup=True,export_apply=True,export_animations=False,**({"export_vertex_color":"ACTIVE"} if shape=="flask" else {}))
 print("TRIS",shape,sum(len(p.vertices)-2 for o in objs for p in o.data.polygons))
 
 # Bake the soft contact shadow with Cycles

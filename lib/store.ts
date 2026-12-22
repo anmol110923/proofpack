@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
-import { decodeMesh, MAX_BYTES, meshSize } from "./mesh";
+import { decodeMesh, describeMesh, MAX_BYTES, type MeshInfo, meshSize } from "./mesh";
 import { DEFAULTS, Spec } from "./spec";
 
 const id = (n = 9) => randomBytes(n).toString("base64url");
@@ -47,15 +47,20 @@ export async function getFeedback(mid: string) {
     .map((f) => ({ id: Number(f.id), version: f.version, kind: f.kind, author: f.author, body: f.body, createdAt: f.created_at }));
 }
 const MAX_MODELS = 12;
-const model = (r: any) => ({ id: r.id as string, name: r.name as string, tris: r.tris as number, size: r.size as [number, number, number] });
+const model = (r: any) => ({ id: r.id as string, name: r.name as string, tris: r.tris as number, size: r.size as [number, number, number], info: r.info as MeshInfo });
 export type Model = ReturnType<typeof model>;
-export async function listModels(studio: string) { return (await db(`select id, name, tris, size from models where studio_id=$1 order by created_at desc`, [studio])).map(model); }
+export async function listModels(studio: string) {
+  const rows = await db(`select id, name, tris, size, info from models where studio_id=$1 order by created_at desc`, [studio]);
+  // Shapes uploaded before parts existed are described the first time they're listed
+  for (const r of rows) if (!r.info) { const d = new Uint8Array((await modelData(r.id))!), m = decodeMesh(d.buffer as ArrayBuffer); r.info = describeMesh(m.pos, m.idx); await db(`update models set info=$2::jsonb where id=$1`, [r.id, JSON.stringify(r.info)]); }
+  return rows.map(model);
+}
 export async function addModel(studio: string, name: string, buf: ArrayBuffer) {
   if (buf.byteLength > MAX_BYTES) throw new Oops(413, "That model is too detailed. Export it at a lower resolution and try again.");
   let m; try { m = decodeMesh(buf); } catch { throw new Oops(400, "That model couldn't be read. Upload the STL from the studio."); }
   if ((await listModels(studio)).length >= MAX_MODELS) throw new Oops(409, `This studio has reached its ${MAX_MODELS}-model limit. Delete one to make room.`);
-  return model((await db(`insert into models(id, studio_id, name, tris, size, data) values ($1,$2,$3,$4,$5::jsonb,decode($6,'base64')) returning id, name, tris, size`,
-    [id(15), studio, name.trim().slice(0, 60) || "Custom shape", m.tris, JSON.stringify(meshSize(m.pos)), Buffer.from(buf).toString("base64")]))[0]);
+  return model((await db(`insert into models(id, studio_id, name, tris, size, data, info) values ($1,$2,$3,$4,$5::jsonb,decode($6,'base64'),$7::jsonb) returning id, name, tris, size, info`,
+    [id(15), studio, name.trim().slice(0, 60) || "Custom shape", m.tris, JSON.stringify(meshSize(m.pos)), Buffer.from(buf).toString("base64"), JSON.stringify(describeMesh(m.pos, m.idx))]))[0]);
 }
 export async function modelData(mid: string) {
   const r = (await db(`select encode(data,'base64') d from models where id=$1`, [mid]))[0];

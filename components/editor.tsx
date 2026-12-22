@@ -5,15 +5,16 @@ import type { getHistory, Mockup, Model } from "@/lib/store";
 import type { Viewer } from "@/lib/viewer";
 import { api, ColourBar, Copy, download, Icon, Stage, Status, usePoll, When } from "./client";
 import Drape from "./drape";
+import Parts from "./parts";
 import { getModels, StlButton, useModel as modelSpec } from "./stl";
 type Full = Mockup & Awaited<ReturnType<typeof getHistory>>;
-const same = (a: Spec, b: Spec) => (Object.keys(a) as (keyof Spec)[]).every((k) => a[k] === b[k]);
+const same = (a: Spec, b: Spec) => (Object.keys(a) as (keyof Spec)[]).every((k) => a[k] === b[k] || (typeof a[k] === "object" && JSON.stringify(a[k]) === JSON.stringify(b[k])));
 
 export default function Editor({ initial }: { initial: Full }) {
   const [m, setM] = useState(initial), [s, setS] = useState<Spec>(initial.spec), [tab, setTab] = useState<"design" | "feedback" | "versions">("design");
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(""), [share, setShare] = useState(false), [origin, setOrigin] = useState("");
   const [models, setModels] = useState<Model[]>([]); useEffect(() => { getModels().then(setModels).catch(() => {}); }, []);
-  const v = useRef<Viewer | null>(null), dirty = !same(s, m.spec), locked = m.status === "approved", url = `/api/mockups/${m.id}`;
+  const v = useRef<Viewer | null>(null), [stage, setStage] = useState<Viewer | null>(null), dirty = !same(s, m.spec), locked = m.status === "approved", url = `/api/mockups/${m.id}`;
   const dirtyRef = useRef(dirty); dirtyRef.current = dirty;
   useEffect(() => { setOrigin(location.origin); const f = (e: BeforeUnloadEvent) => { if (dirtyRef.current) e.preventDefault(); }; addEventListener("beforeunload", f); return () => removeEventListener("beforeunload", f); }, []);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(""), 6000); return () => clearTimeout(t); }, [msg]);
@@ -43,7 +44,7 @@ export default function Editor({ initial }: { initial: Full }) {
         {locked ? <button className="btn" disabled={busy} onClick={reopen}>Reopen to edit</button> : <button className="btn" disabled={busy || !dirty || !s.name.trim()} onClick={save}>{busy ? "Working…" : "Save version"}</button>}
         <button className="btn solid" aria-expanded={share} onClick={() => setShare(!share)}>Share with client</button></nav></header>
     <section className="view">
-      <Stage spec={s} onReady={(x) => { v.current = x; }} label={`3D mockup: ${s.name}`} />
+      <Stage spec={s} onReady={(x) => { v.current = x; setStage(x); }} label={`3D mockup: ${s.name}`} />
       <div className="cams" role="group" aria-label="View">{(["front", "angle", "back"] as const).map((x) => <button key={x} onClick={() => v.current?.face(x)}>{x}</button>)}<button onClick={() => download(v.current, s.name)}>Download PNG</button></div>
       <ColourBar s={s} />
       <p className="toast" role="status">{msg}</p>
@@ -59,13 +60,14 @@ export default function Editor({ initial }: { initial: Full }) {
         <Group title="Colour" open><div className="cols">{colourParts(s).map(([k, n]) => <Fragment key={k}>{col(k, n)}</Fragment>)}</div></Group>
         <Group title="Shape and finish" open>{pick("shape", "Shape", SHAPES.filter((x) => x !== "custom"))}
         <fieldset className="f"><legend>Your own shape</legend>{models.length > 0 && <div className="seg">{models.map((x) => <button type="button" key={x.id} className="own" aria-pressed={s.shape === "custom" && s.modelId === x.id} onClick={() => { setMsg(""); setS((o) => ({ ...o, ...modelSpec(x) })); }}>{x.name}</button>)}</div>}
-          <div className="row"><StlButton disabled={locked} onError={setMsg} onDone={(x, note) => { setModels((o) => [x, ...o]); setS((o) => ({ ...o, ...modelSpec(x) })); setMsg(note || `${x.name} added.`); }} />{s.shape === "custom" && s.modelId !== m.spec.modelId && <button type="button" className="btn" onClick={async () => { const id = s.modelId; if (!confirm("Delete this uploaded shape?")) return; try { await api(`/api/models/${id}`, "DELETE"); setModels((o) => o.filter((x) => x.id !== id)); setS((o) => ({ ...o, shape: m.spec.shape, modelId: m.spec.modelId })); } catch (e: any) { setMsg(e.message); } }}>Delete shape</button>}</div></fieldset>
+          <div className="row"><StlButton disabled={locked} children={s.shape === "custom" ? "Replace STL" : "Upload STL"} onError={setMsg} onDone={(x, note) => { setModels((o) => [x, ...o]); setS((o) => ({ ...o, ...modelSpec(x) })); setMsg(note || `${x.name} added.`); }} />{s.shape === "custom" && s.modelId !== m.spec.modelId && <button type="button" className="btn" onClick={async () => { const id = s.modelId; if (!confirm("Delete this uploaded shape?")) return; try { await api(`/api/models/${id}`, "DELETE"); setModels((o) => o.filter((x) => x.id !== id)); setS((o) => ({ ...o, shape: m.spec.shape, modelId: m.spec.modelId })); } catch (e: any) { setMsg(e.message); } }}>Delete shape</button>}</div></fieldset>
         {s.shape === "custom" && <>
           <fieldset className="f"><legend>Print goes</legend><div className="seg">{(["wrap", "front"] as const).map((o) => <button type="button" key={o} aria-pressed={s.projection === o} onClick={() => set("projection", o)}>{o === "wrap" ? "Around it" : "Front and back"}</button>)}</div></fieldset>
           <fieldset className="f"><legend>Side that points up</legend><div className="seg up">{UPS.map((o) => <button type="button" key={o} aria-pressed={s.modelUp === o} onClick={() => set("modelUp", o)}>{o}</button>)}</div></fieldset>
           <label className="f">Turn the shape<input type="range" min={0} max={355} step={5} value={s.modelTurn} onChange={(e) => set("modelTurn", +e.target.value)} /></label>
           <label className="f">Print size<input type="range" min={0.3} max={1.5} step={0.05} value={s.printScale} onChange={(e) => set("printScale", +e.target.value)} /></label>
           <label className="f">Print height<input type="range" min={-0.45} max={0.45} step={0.01} value={s.printY} onChange={(e) => set("printY", +e.target.value)} /></label></>}{pick("finish", "Finish", FINISHES)}{s.shape === "pouch" && <label className="chk"><input type="checkbox" checked={s.valve} onChange={(e) => set("valve", e.target.checked)} />Coffee valve</label>}{s.shape === "sneaker" && <label className="chk"><input type="checkbox" checked={s.sidePatch} onChange={(e) => set("sidePatch", e.target.checked)} />Star side patch</label>}</Group>
+        {s.shape === "custom" && <Group title="Move and colour parts" open><Parts s={s} model={models.find((x) => x.id === s.modelId)} viewer={stage} locked={locked} patch={(f) => { setMsg(""); setS((o) => ({ ...o, ...f(o) })); }} /></Group>}
         <Group title="Drape artwork" open={!!s.drapeId}><Drape s={s} saved={m.spec.drapeId} locked={locked} say={setMsg} patch={(p) => { setMsg(""); setS((o) => ({ ...o, ...p })); }} /></Group>
         <Group title="Label design">{s.shape !== "sneaker" && pick("layout", "Layout", LAYOUTS)}{pick("font", "Typeface", FONTS)}{s.shape !== "sneaker" && <>
         {s.artworkSvg && <><fieldset className="f"><legend>Artwork placement</legend><div className="seg">{(["emblem", "cover"] as const).map((o) => <button type="button" key={o} aria-pressed={s.artworkMode === o} onClick={() => set("artworkMode", o)}>{o === "emblem" ? "In the layout" : "Full cover"}</button>)}</div></fieldset>
