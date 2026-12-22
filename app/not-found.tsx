@@ -1,0 +1,1 @@
+export default function NotFound() { return <main className="gate"><h1>Nothing at this link</h1><p>The mockup may have been deleted, or it belongs to a different studio.</p><p><a href="/studio">Go to your studio</a></p></main>; }
