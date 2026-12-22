@@ -6,7 +6,7 @@ Claude writes the copy and draws the artwork, using the customer's own plan. Pro
 
 ## Try it
 
-1. Open **LIVE_URL** and choose **Create a free studio**. There is no login.
+1. Open **https://proofpack-three.vercel.app** and choose **Create a free studio**. There is no login.
 2. Choose **Copy MCP link**. The link is private to your studio.
 3. In Claude, open **Settings → Connectors → Add custom connector** (some versions show it under **Customize → Connectors**). Name it `Proofpack`, paste the link and add it. On Team and Enterprise plans, an owner has to add it.
 4. In a new chat, turn Proofpack on and ask:
