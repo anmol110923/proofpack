@@ -12,6 +12,9 @@ export const LIGHTS = ["studio", "softbox", "warm", "dramatic"] as const;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour such as #1F3A2E");
 
+const auto = (d: string) => hex.or(z.literal("")).describe(d);
+export const UPPERS = ["leather", "suede", "canvas"] as const;
+
 /** Label art is only ever drawn through an <img>, where scripts can't run. This is a second line of defence. */
 export function svgProblem(s: string): string | null {
   if (!s) return null;
@@ -42,6 +45,9 @@ export const fields = {
   accentColor: hex.describe("Rules, badge panel, caps, lids, pumps and pouch valve. flask: ring and carry strap. sneaker: side patch, tongue, heel tab and outsole"),
   trimColor: hex.describe("sneaker only: collar panel"),
   soleColor: hex.describe("sneaker only: midsole"),
+  outsoleColor: auto("sneaker only: outsole rubber. Empty = accentColor"), liningColor: auto("sneaker only: padded lining. Empty = packColor"), laceColor: auto("sneaker only: laces. Empty = packColor"),
+  toeColor: auto("sneaker only: toe box, above the toe overlay. Empty = packColor"), stitchColor: auto("sneaker only: thread, for contrast stitching. Empty = matches each panel"), pipingColor: auto("sneaker only: edge round the side patch. Empty = textColor"),
+  upper: z.enum(UPPERS).describe("sneaker only: leather = smooth throughout; suede = napped suede overlays on smooth leather; canvas = woven throughout"),
   sidePatch: z.boolean().describe("sneaker only: raised star-with-tail patch on each side. It follows Comet's own mark, so leave it false for any other brand"),
   finish: z.enum(FINISHES).describe("powder = fine-grained powder coat, for steel bottles and tumblers"),
   layout: z.enum(LAYOUTS).describe("classic = centred, artwork between brand and product; bold = huge left-aligned product name, artwork below; minimal = small type, lots of space; badge = text on an accent-coloured panel, best with full-cover artwork; signature = one oversized brand wordmark (embossed up the glass on perfume, running round the pack on cans; logo = small artwork-and-brand logo high on the chest with a one-line brand and size lockup at the foot, best for drinkware). With cover artwork, only the tagline and size are printed over it; a slash in the tagline starts a new line. Layout is ignored on sneaker"),
@@ -83,6 +89,7 @@ export const Spec = z.object(fields);
 export type Spec = z.infer<typeof Spec>;
 
 export const DEFAULTS: Spec = {
+  outsoleColor: "", liningColor: "", laceColor: "", toeColor: "", stitchColor: "", pipingColor: "", upper: "leather",
   name: "Untitled mockup", shape: "pouch", packColor: "#23483C", labelColor: "#F4F2EC", textColor: "#F4F2EC", accentColor: "#F2A33A",
   finish: "matte", layout: "classic", font: "serif", brand: "Your brand", product: "Product name", tagline: "", details: "", size: "",
   backText: "", artworkSvg: "", artworkMode: "emblem", artworkScale: 1, valve: false, trimColor: "#B9C9A6", soleColor: "#D3D1CE", sidePatch: false, modelId: "", projection: "wrap", modelUp: "z", modelTurn: 0, printScale: 1, printY: 0, modelX: 0, modelY: 0, modelZ: 0, modelTilt: 0, parts: [],
@@ -96,6 +103,9 @@ export function colourParts(s: { shape: string }): [ColourKey, string][] {
   if (s.shape === "flask") return [["packColor", "Bottle"], ["accentColor", "Ring and strap"], ["textColor", "Print"]];
   return [["packColor", "Pack"], ...(hasLabel(s) ? [["labelColor", "Label"] as [ColourKey, string]] : []), ["textColor", "Text"], ["accentColor", "Accent"]];
 }
+/** Sneaker colours that follow another one until they are set. */
+export type AutoKey = "outsoleColor" | "liningColor" | "laceColor" | "toeColor" | "stitchColor" | "pipingColor";
+export const SHOE_AUTO: [AutoKey, string, ColourKey][] = [["toeColor", "Toe box", "packColor"], ["laceColor", "Laces", "packColor"], ["liningColor", "Lining", "packColor"], ["stitchColor", "Stitching", "packColor"], ["pipingColor", "Patch edge", "textColor"], ["outsoleColor", "Outsole", "accentColor"]];
 export type ColourKey = "packColor" | "labelColor" | "textColor" | "accentColor" | "trimColor" | "soleColor";
 const lum = (h: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));

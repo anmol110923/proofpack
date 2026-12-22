@@ -7,6 +7,7 @@ import { api, ColourBar, Copy, download, Icon, Stage, Status, usePoll, When } fr
 import Drape from "./drape";
 import Parts from "./parts";
 import { getModels, StlButton, useModel as modelSpec } from "./stl";
+import { SHOE_AUTO, UPPERS } from "@/lib/spec";
 type Full = Mockup & Awaited<ReturnType<typeof getHistory>>;
 const same = (a: Spec, b: Spec) => (Object.keys(a) as (keyof Spec)[]).every((k) => a[k] === b[k] || (typeof a[k] === "object" && JSON.stringify(a[k]) === JSON.stringify(b[k])));
 
@@ -35,7 +36,7 @@ export default function Editor({ initial }: { initial: Full }) {
   const remove = () => { if (confirm(`Delete “${m.spec.name}”? Its client link and versions go too. This can’t be undone.`)) act(async () => { await api(url, "DELETE"); dirtyRef.current = false; location.href = "/studio"; }); };
 
   const text = (k: "name" | "brand" | "product" | "tagline" | "details" | "size", label: string, max: number) => <label className="f">{label}<input value={s[k]} maxLength={max} onChange={(e) => set(k, e.target.value)} /></label>;
-  const pick = <K extends "shape" | "finish" | "layout" | "font" | "lighting">(k: K, label: string, opts: readonly Spec[K][]) => <fieldset className="f"><legend>{label}</legend><div className="seg">{opts.map((o) => <button type="button" key={o} aria-pressed={s[k] === o} onClick={() => set(k, o)}>{k === "shape" ? SHAPE_NAMES[o as keyof typeof SHAPE_NAMES] : o}</button>)}</div></fieldset>;
+  const pick = <K extends "shape" | "finish" | "layout" | "font" | "lighting" | "upper">(k: K, label: string, opts: readonly Spec[K][]) => <fieldset className="f"><legend>{label}</legend><div className="seg">{opts.map((o) => <button type="button" key={o} aria-pressed={s[k] === o} onClick={() => set(k, o)}>{k === "shape" ? SHAPE_NAMES[o as keyof typeof SHAPE_NAMES] : o}</button>)}</div></fieldset>;
   const col = (k: ColourKey | "backdrop", label: string) => <label className="c"><input type="color" value={s[k]} onChange={(e) => set(k, e.target.value)} /><span>{label}<small>{s[k].toUpperCase()}</small></span></label>;
   const checks = printChecks(s), client = `${origin}/p/${m.shareToken}`, embed = `<iframe src="${origin}/embed/${m.shareToken}" width="480" height="560" style="border:0" title="3D pack mockup"></iframe>`;
   return <main className="editor">
@@ -57,7 +58,7 @@ export default function Editor({ initial }: { initial: Full }) {
         {checks.length > 0 && <ul className="checks" aria-label="Print checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
         <Group title="Content" open>{text("brand", "Brand", 40)}{text("product", "Product", 60)}{s.shape !== "sneaker" && <>{text("tagline", "Tagline", 90)}{text("details", "Details", 90)}{text("size", "Net quantity", 30)}
         <label className="f">Back of pack<textarea rows={4} maxLength={420} value={s.backText} onChange={(e) => set("backText", e.target.value)} /></label></>}</Group>
-        <Group title="Colour" open><div className="cols">{colourParts(s).map(([k, n]) => <Fragment key={k}>{col(k, n)}</Fragment>)}</div></Group>
+        <Group title="Colour" open><div className="cols">{colourParts(s).map(([k, n]) => <Fragment key={k}>{col(k, n)}</Fragment>)}</div>{s.shape === "sneaker" && <ShoeColours s={s} set={set} />}</Group>
         <Group title="Shape and finish" open>{pick("shape", "Shape", SHAPES.filter((x) => x !== "custom"))}
         <fieldset className="f"><legend>Your own shape</legend>{models.length > 0 && <div className="seg">{models.map((x) => <button type="button" key={x.id} className="own" aria-pressed={s.shape === "custom" && s.modelId === x.id} onClick={() => { setMsg(""); setS((o) => ({ ...o, ...modelSpec(x) })); }}>{x.name}</button>)}</div>}
           <div className="row"><StlButton disabled={locked} children={s.shape === "custom" ? "Replace STL" : "Upload STL"} onError={setMsg} onDone={(x, note) => { setModels((o) => [x, ...o]); setS((o) => ({ ...o, ...modelSpec(x) })); setMsg(note || `${x.name} added.`); }} />{s.shape === "custom" && s.modelId !== m.spec.modelId && <button type="button" className="btn" onClick={async () => { const id = s.modelId; if (!confirm("Delete this uploaded shape?")) return; try { await api(`/api/models/${id}`, "DELETE"); setModels((o) => o.filter((x) => x.id !== id)); setS((o) => ({ ...o, shape: m.spec.shape, modelId: m.spec.modelId })); } catch (e: any) { setMsg(e.message); } }}>Delete shape</button>}</div></fieldset>
@@ -66,7 +67,7 @@ export default function Editor({ initial }: { initial: Full }) {
           <fieldset className="f"><legend>Side that points up</legend><div className="seg up">{UPS.map((o) => <button type="button" key={o} aria-pressed={s.modelUp === o} onClick={() => set("modelUp", o)}>{o}</button>)}</div></fieldset>
           <label className="f">Turn the shape<input type="range" min={0} max={355} step={5} value={s.modelTurn} onChange={(e) => set("modelTurn", +e.target.value)} /></label>
           <label className="f">Print size<input type="range" min={0.3} max={1.5} step={0.05} value={s.printScale} onChange={(e) => set("printScale", +e.target.value)} /></label>
-          <label className="f">Print height<input type="range" min={-0.45} max={0.45} step={0.01} value={s.printY} onChange={(e) => set("printY", +e.target.value)} /></label></>}{pick("finish", "Finish", FINISHES)}{s.shape === "pouch" && <label className="chk"><input type="checkbox" checked={s.valve} onChange={(e) => set("valve", e.target.checked)} />Coffee valve</label>}{s.shape === "sneaker" && <label className="chk"><input type="checkbox" checked={s.sidePatch} onChange={(e) => set("sidePatch", e.target.checked)} />Star side patch</label>}</Group>
+          <label className="f">Print height<input type="range" min={-0.45} max={0.45} step={0.01} value={s.printY} onChange={(e) => set("printY", +e.target.value)} /></label></>}{pick("finish", "Finish", FINISHES)}{s.shape === "pouch" && <label className="chk"><input type="checkbox" checked={s.valve} onChange={(e) => set("valve", e.target.checked)} />Coffee valve</label>}{s.shape === "sneaker" && <label className="chk"><input type="checkbox" checked={s.sidePatch} onChange={(e) => set("sidePatch", e.target.checked)} />Star side patch</label>}{s.shape === "sneaker" && pick("upper", "Upper material", UPPERS)}</Group>
         {s.shape === "custom" && <Group title="Move and colour parts" open><Parts s={s} model={models.find((x) => x.id === s.modelId)} viewer={stage} locked={locked} patch={(f) => { setMsg(""); setS((o) => ({ ...o, ...f(o) })); }} /></Group>}
         <Group title="Drape artwork" open={!!s.drapeId}><Drape s={s} saved={m.spec.drapeId} locked={locked} say={setMsg} patch={(p) => { setMsg(""); setS((o) => ({ ...o, ...p })); }} /></Group>
         <Group title="Label design">{s.shape !== "sneaker" && pick("layout", "Layout", LAYOUTS)}{pick("font", "Typeface", FONTS)}{s.shape !== "sneaker" && <>
@@ -83,6 +84,9 @@ export default function Editor({ initial }: { initial: Full }) {
   </main>;
 }
 const Group = ({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) => <details className="group" open={open}><summary>{title}</summary><div>{children}</div></details>;
+function ShoeColours({ s, set }: { s: Spec; set: (k: any, v: any) => void }) {
+  return <div className="cols">{SHOE_AUTO.map(([k, n, from]) => { const v = s[k] || s[from]; return <label className="c" key={k}><input type="color" value={v} onChange={(e) => set(k, e.target.value)} /><span>{n}<small>{s[k] ? v.toUpperCase() : "Auto"}</small></span></label>; })}</div>;
+}
 export function Feed({ items }: { items: Full["feedback"] }) {
   return <ul className="feed">{items.map((f) => <li key={f.id} className={f.kind}><strong>{f.author}</strong> <span>{f.kind === "approve" ? "approved" : f.kind === "changes" ? "asked for changes on" : "commented on"} version {f.version}, <When d={f.createdAt} /></span>{f.body && <p>{f.body}</p>}</li>)}</ul>;
 }

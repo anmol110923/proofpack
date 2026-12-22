@@ -28,6 +28,7 @@ function build(studio: string, origin: string) {
     title: "Create 3D mockup",
     description: "Create a live 3D packaging or product mockup in the user's Proofpack studio. Include original artworkSvg for a finished look. Returns an edit link and a client approval link.",
     inputSchema: {
+      outsoleColor: opt(f.outsoleColor), liningColor: opt(f.liningColor), laceColor: opt(f.laceColor), toeColor: opt(f.toeColor), stitchColor: opt(f.stitchColor), pipingColor: opt(f.pipingColor), upper: opt(f.upper),
       name: f.name, shape: f.shape, brand: f.brand, product: f.product, packColor: f.packColor, textColor: f.textColor, accentColor: f.accentColor,
       finish: f.finish, layout: f.layout, font: f.font, labelColor: opt(f.labelColor), tagline: opt(f.tagline), details: opt(f.details), size: opt(f.size), backText: opt(f.backText),
       artworkSvg: opt(f.artworkSvg), artworkMode: opt(f.artworkMode), artworkScale: opt(f.artworkScale), valve: opt(f.valve), trimColor: opt(f.trimColor), soleColor: opt(f.soleColor), sidePatch: opt(f.sidePatch), modelId: opt(f.modelId), projection: opt(f.projection), modelUp: opt(f.modelUp), modelTurn: opt(f.modelTurn), printScale: opt(f.printScale), printY: opt(f.printY), modelX: opt(f.modelX), modelY: opt(f.modelY), modelZ: opt(f.modelZ), modelTilt: opt(f.modelTilt), parts: opt(f.parts),

@@ -34,7 +34,9 @@ Built in: pouch, carton, can, slim can, steel water bottle, bottle, glass perfum
 
 The sneaker has six colours: base leather, overlays, patch and outsole, eyestay and logo, collar, and midsole. The star side patch follows Comet's mark, so it's off by default for other brands.
 
-**Templates** includes recreations of the Comet X Lows Starburst, FIKN Casanova and Diet Coke. They were modelled from the brands' product pages, not from official 3D files or artwork, so lettering and proportions are close but not exact. They're unofficial: names and marks belong to their owners. Get permission before using them commercially.
+For more realistic shoes, set the toe box, laces, lining, stitching, patch edge and outsole separately, and choose a leather, suede or canvas upper.
+
+**Templates** includes recreations of the Comet X Lows (Starburst, Chestnut, Cortado and Nightcrawler), FIKN Casanova and Diet Coke. They were modelled from the brands' product pages, not from official 3D files or artwork, so lettering and proportions are close but not exact. They're unofficial: names and marks belong to their owners. Get permission before using them commercially.
 
 For anything else, choose **Upload STL** in the studio, then set which side is up, turn it, and pick whether print goes around it or on the front and back. To design on it from Claude: "Use my uploaded vase shape and design a label for…"
 

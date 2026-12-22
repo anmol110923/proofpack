@@ -36,6 +36,8 @@ const lk = await call("update_mockup", { id: m.id, finish: "matte" }); ok("appro
 ok("person reopens it", (await req(p, "POST", undefined, A.cookie)).j.status === "draft");
 ok("history is complete", (await req(p, "GET", undefined, A.cookie)).j.versions.length === 4);
 ok("list works", (await call("list_mockups")).j.length === 2);
+const shoe = (await call("create_mockup", { ...base, shape: "sneaker", upper: "suede", laceColor: "#171718", toeColor: "#ECE7DD" })).j;
+ok("sneaker materials are saved", shoe.design?.upper === "suede" && shoe.design.laceColor === "#171718" && shoe.design.stitchColor === "", JSON.stringify(shoe));
 ok("wrong MCP link refused", (await fetch(`${o}/api/mcp/pp_nope`, { method: "POST", body: "{}" })).status === 404);
 ok("delete works", (await req(p, "DELETE", undefined, A.cookie)).s === 200 && (await req(tok)).s === 404);
 for (const shape of ["dropper", "pump", "tube", "jar", "tub", "slimcan", "flask", "perfume", "sneaker"]) ok(`new shape: ${shape}`, (await call("create_mockup", { ...base, shape })).j.design?.shape === shape);

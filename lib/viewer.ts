@@ -232,7 +232,7 @@ export class Viewer {
   private resize() {
     const p = this.canvas.parentElement!, w = p.clientWidth, h = p.clientHeight;
     if (!w || !h) return;
-    this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(w, h, false); this.aim(w / h);
+    this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(w, h, false); this.aim(w / h); this.closer();
   }
   private aim(a: number) { this.cam.aspect = a; this.cam.fov = a < 0.86 ? (2 * Math.atan(Math.tan((13 * Math.PI) / 180) * (0.86 / a)) * 180) / Math.PI : 26; this.cam.updateProjectionMatrix(); this.dirty = true; }
   private mat(n: string) { let m = this.mats.get(n); if (!m) { m = new THREE.MeshPhysicalMaterial({ name: n }); this.mats.set(n, m); } return m; }
@@ -349,9 +349,10 @@ export class Viewer {
   }
   private shoe(s: Spec) {
     const lace = this.mat("lace"); if (!lace.bumpMap) { const t = new THREE.CanvasTexture(weave()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 6); lace.bumpMap = t; lace.bumpScale = 2; lace.needsUpdate = true; }
-    Object.assign(lace, { roughness: 0.9 }).color.set(s.packColor);
-    Object.assign(this.mat("lining"), { roughness: 0.92 }).color.set(s.packColor);
-    Object.assign(this.mat("text"), { roughness: 0.6 }).color.set(s.textColor); Object.assign(this.mat("dark"), { roughness: 1 }).color.set("#2a2a2c");
+    Object.assign(lace, { roughness: 0.9 }).color.set(s.laceColor || s.packColor);
+    const lin = this.mat("lining"); if (!lin.bumpMap) { const t = new THREE.CanvasTexture(weave()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 26); lin.bumpMap = t; lin.bumpScale = 0.8; lin.needsUpdate = true; }
+    Object.assign(lin, { roughness: 0.96, sheen: 0.25, sheenRoughness: 0.7 }).color.set(s.liningColor || s.packColor);
+    Object.assign(this.mat("text"), { roughness: 0.6 }).color.set(s.pipingColor || s.textColor); Object.assign(this.mat("dark"), { roughness: 1 }).color.set("#2a2a2c");
     this.mat("lining").side = this.mat("accent").side = THREE.DoubleSide; Object.assign(this.mat("accent"), { roughness: 0.7, clearcoat: 0 });
   }
   /** Thick tinted glass round a lit cavity of perfume. */
@@ -370,8 +371,11 @@ export class Viewer {
     const a = this.controls ? this.controls.getAzimuthalAngle() - Math.atan2(1.9, 6.4) : 0;
     this.key.position.copy(this.keyPos).applyAxisAngle(THREE.Object3D.DEFAULT_UP, a); this.scene.environmentRotation.y = a;
   }
+  /** Shoes are wider than tall, so a wide view can move in closer. */
+  private closer() { const a = this.cam.aspect; if (this.shape === "sneaker" && a > 0.95) { this.cam.fov = Math.max(15.5, (26 * 0.95) / a); this.cam.updateProjectionMatrix(); this.dirty = true; } }
   /** Points the camera so short jars and tall bottles both fill the view. */
   private frame(x = 1.9, y = 0.59, z = 6.4) {
+    this.aim(this.cam.aspect); this.closer();
     this.cam.position.set(x * this.k, this.ty + y * this.k, z * this.k); this.cam.lookAt(0, this.ty, 0);
     if (this.controls) { this.controls.target.set(0, this.ty, 0); this.controls.minDistance = 3.4 * this.k; this.controls.maxDistance = 13 * this.k; this.controls.update(); }
     this.dirty = true;
