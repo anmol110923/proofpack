@@ -64,7 +64,7 @@ ok("Claude sees uploaded artwork", (await call("list_artwork")).j[0]?.drapeId ==
 const dm = (await call("create_mockup", { ...base, shape: "can", drapeId: a.j.id })).j; ok("Claude drapes artwork", dm.design?.drapeId === a.j.id && dm.design.drapeArea === "all", JSON.stringify(dm));
 ok("another studio's artwork refused", (await req("/api/mockups", "POST", { drapeId: a.j.id }, B.cookie)).s === 400);
 ok("artwork in use can't be deleted", (await req(`/api/images/${a.j.id}`, "DELETE", undefined, A.cookie)).s === 409);
-await req(`/api/mockups/${dm.id}`, "DELETE", undefined, A.cookie); ok("unused artwork can be deleted", (await req(`/api/images/${a.j.id}`, "DELETE", undefined, A.cookie)).s === 200);
+await req(`/api/mockups/${dm.id}`, "DELETE", undefined, A.cookie); ok("unused artwork can be deleted", (await req(`/api/images/${a.j.id}`, "DELETE", undefined, A.cookie)).s === 200 && (await fetch(`${o}/api/images/${a.j.id}`)).status === 404);
 const sn = (await call("create_mockup", { ...base, shape: "sneaker", trimColor: "#A6B192", soleColor: "#BFBAB5", sidePatch: true })).j;
 ok("Claude colours sneaker panels", sn.design?.trimColor === "#A6B192" && sn.design.sidePatch === true && sn.printChecks.length === 0, JSON.stringify(sn));
 ok("side patch is off unless asked for", (await call("create_mockup", { ...base, shape: "sneaker" })).j.design?.sidePatch === false);
